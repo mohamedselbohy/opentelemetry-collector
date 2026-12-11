@@ -818,10 +818,7 @@ func clearedValueExpr(md *ConfigMetadata, name string, env GeneratorEnv) string 
 		return "nil"
 	}
 	if md.IsOptional {
-		t, err := resolveGoType(md, name, env)
-		if err != nil {
-			panic(err)
-		}
+		t, _ := resolveGoType(md, name, env)
 		return fmt.Sprintf("configoptional.None[%s]()", t)
 	}
 	return ""
@@ -830,7 +827,7 @@ func clearedValueExpr(md *ConfigMetadata, name string, env GeneratorEnv) string 
 func FormatDefaultValue(md *ConfigMetadata, name string, defaultValue any, env GeneratorEnv) string {
 	validateOptionalMode(md)
 	if md.IsOptional && md.GoStruct.OptionalMode == OptionalModeDefault {
-		return wrapOptionalValue(md, formatOptionalDefaultValue(md, name, defaultValue, env), "")
+		return wrapOptionalValue(md, formatOptionalDefaultValue(md, name, defaultValue, env))
 	}
 
 	if md.GoStruct.IgnoreDefault || (defaultValue == nil && !hasDefaultValue(md)) {
@@ -841,16 +838,7 @@ func FormatDefaultValue(md *ConfigMetadata, name string, defaultValue any, env G
 		return "&" + exp
 	}
 	if md.IsOptional {
-		typeArgs := ""
-		if IsPrimitiveSchema(md) && md.GoStruct.CustomDefault == nil {
-			goType, err := resolveGoType(md, name, env)
-			if err != nil {
-				panic(err)
-			}
-			// A schema default literal may infer a different type than the field.
-			typeArgs = "[" + goType + "]"
-		}
-		return wrapOptionalValue(md, exp, typeArgs)
+		return wrapOptionalValue(md, exp)
 	}
 	return exp
 }
@@ -869,12 +857,12 @@ func formatOptionalDefaultValue(md *ConfigMetadata, name string, defaultValue an
 	return t + "{}"
 }
 
-func wrapOptionalValue(md *ConfigMetadata, exp, typeArgs string) string {
+func wrapOptionalValue(md *ConfigMetadata, exp string) string {
 	switch md.GoStruct.OptionalMode {
 	case "", OptionalModeSome:
-		return fmt.Sprintf("configoptional.Some%s(%s)", typeArgs, exp)
+		return fmt.Sprintf("configoptional.Some(%s)", exp)
 	case OptionalModeDefault:
-		return fmt.Sprintf("configoptional.Default%s(%s)", typeArgs, exp)
+		return fmt.Sprintf("configoptional.Default(%s)", exp)
 	default:
 		panic(fmt.Sprintf("unsupported go_struct.optional_mode %q", md.GoStruct.OptionalMode))
 	}
@@ -918,7 +906,7 @@ func WrapDefaultValue(md *ConfigMetadata, varName string) string {
 	}
 	if md.IsOptional {
 		validateOptionalMode(md)
-		return wrapOptionalValue(md, exp, "")
+		return wrapOptionalValue(md, exp)
 	}
 	return exp
 }
